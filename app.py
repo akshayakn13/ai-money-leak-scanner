@@ -33,6 +33,7 @@ def _secrets_to_env() -> None:
 
 
 _secrets_to_env()
+APP_BUILD = "2026-12-17c"
 OUTREACH_MODE = os.environ.get("OUTREACH_MODE", "0") == "1"   # private prospecting view
 MAX_SCANS_PER_SESSION = int(os.environ.get("MAX_SCANS_PER_SESSION", "8"))
 
@@ -60,7 +61,8 @@ def build_report(sig: SiteSignals, answers: tuple, notes: str):
     verdicts = judge(sig, dict(answers))
     try:
         report, source = cached_ai_report(sig, answers, notes)
-    except AIUnavailable:
+    except AIUnavailable as e:
+        st.session_state.ai_debug = str(e)
         report, source = fallback_report(sig, verdicts, notes), "rules"
     return verdicts, report, source
 
@@ -204,3 +206,8 @@ if OUTREACH_MODE:
         st.markdown("\n".join(f"{i}. {md_safe(l)}" for i, l in enumerate(report.video_script, 1)))
 
 st.caption("Automated first-pass scan of public website content only. Nothing you enter is stored.")
+
+if st.query_params.get("debug") == "1":   # safe: shows only whether keys exist, never their values
+    keys = {k: bool(os.environ.get(k)) for k in ("GROQ_API_KEY", "GEMINI_API_KEY")}
+    st.caption(f"debug · build {APP_BUILD} · keys set: {keys} · AI attempts: "
+               f"{st.session_state.get('ai_debug', 'AI worked (or not run yet)')}")

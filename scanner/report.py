@@ -327,14 +327,18 @@ class AIUnavailable(Exception):
 def ai_report(sig: SiteSignals, verdicts: list[LeakVerdict], owner_context: str = "") -> tuple[LeakReport, str]:
     """Groq -> Gemini. A missing key skips that provider. Raises AIUnavailable if none work
     (raising, not returning, lets the app cache only real AI answers)."""
+    attempts = []
     for name, env_key, fn in PROVIDERS:
         if not os.environ.get(env_key):
+            attempts.append(f"{name}: no key")
             continue
         try:
             return fn(sig, verdicts, owner_context), name
         except Exception as e:  # noqa: BLE001 - never leak raw API errors to the page
             log.warning("%s report failed (%s: %s); trying next provider", name, type(e).__name__, str(e)[:200])
-    raise AIUnavailable()
+            status = getattr(getattr(e, "response", None), "status_code", None) or getattr(e, "code", "")
+            attempts.append(f"{name}: {type(e).__name__} {status}".strip())
+    raise AIUnavailable("; ".join(attempts))
 
 
 def make_report(sig: SiteSignals, verdicts: list[LeakVerdict], owner_context: str = "") -> tuple[LeakReport, str]:

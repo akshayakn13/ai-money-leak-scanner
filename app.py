@@ -26,14 +26,14 @@ def _secrets_to_env() -> None:
     try:
         for key in ("GROQ_API_KEY", "GROQ_MODEL", "GEMINI_API_KEY", "GEMINI_MODEL",
                     "OUTREACH_MODE", "MAX_SCANS_PER_SESSION"):
-            if key in st.secrets and not os.environ.get(key):
-                os.environ[key] = str(st.secrets[key]).strip()
+            if key in st.secrets:   # secrets win, and are re-read every run (edits apply without restart)
+                os.environ[key] = str(st.secrets[key]).strip().strip('"').strip("'").strip()
     except Exception:  # noqa: BLE001 - no secrets.toml locally
         pass
 
 
 _secrets_to_env()
-APP_BUILD = "2026-12-17c"
+APP_BUILD = "2026-12-17d"
 OUTREACH_MODE = os.environ.get("OUTREACH_MODE", "0") == "1"   # private prospecting view
 MAX_SCANS_PER_SESSION = int(os.environ.get("MAX_SCANS_PER_SESSION", "8"))
 
@@ -208,6 +208,7 @@ if OUTREACH_MODE:
 st.caption("Automated first-pass scan of public website content only. Nothing you enter is stored.")
 
 if st.query_params.get("debug") == "1":   # safe: shows only whether keys exist, never their values
-    keys = {k: bool(os.environ.get(k)) for k in ("GROQ_API_KEY", "GEMINI_API_KEY")}
+    g, m = os.environ.get("GROQ_API_KEY", ""), os.environ.get("GEMINI_API_KEY", "")
+    keys = {"groq": f"len {len(g)}, starts gsk_: {g.startswith('gsk_')}", "gemini": f"len {len(m)}"}
     st.caption(f"debug · build {APP_BUILD} · keys set: {keys} · AI attempts: "
                f"{st.session_state.get('ai_debug', 'AI worked (or not run yet)')}")

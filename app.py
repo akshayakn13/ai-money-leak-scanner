@@ -17,6 +17,22 @@ from scanner.report import AIUnavailable, ai_report, fallback_report, to_html, t
 from scanner.signals import LEAK_TITLES, LEAKS, SiteSignals, analyze
 
 load_dotenv()
+
+
+def _secrets_to_env() -> None:
+    """Streamlit Cloud keeps keys in st.secrets; the scanner reads os.environ.
+    Copy them over explicitly (Streamlit only does this lazily). Locally there's
+    no secrets file, so this quietly does nothing and .env is used."""
+    try:
+        for key in ("GROQ_API_KEY", "GROQ_MODEL", "GEMINI_API_KEY", "GEMINI_MODEL",
+                    "OUTREACH_MODE", "MAX_SCANS_PER_SESSION"):
+            if key in st.secrets and not os.environ.get(key):
+                os.environ[key] = str(st.secrets[key]).strip()
+    except Exception:  # noqa: BLE001 - no secrets.toml locally
+        pass
+
+
+_secrets_to_env()
 OUTREACH_MODE = os.environ.get("OUTREACH_MODE", "0") == "1"   # private prospecting view
 MAX_SCANS_PER_SESSION = int(os.environ.get("MAX_SCANS_PER_SESSION", "8"))
 
